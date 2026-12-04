@@ -1,3 +1,4 @@
+
 /* eslint-disable react/only-export-components */
 import { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
@@ -9,27 +10,62 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
+    let ativo = true;
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_evento, session) => {
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
+    const { data: { subscription } } =
+      supabase.auth.onAuthStateChange((_evento, session) => {
+        if (ativo) {
+          setUser(session?.user ?? null);
+          setLoading(false);
+        }
+      });
 
-    return () => subscription.unsubscribe();
+    async function carregarSessao() {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+
+        if (error) throw error;
+
+        if (ativo) {
+          setUser(data.session?.user ?? null);
+        }
+      } catch (error) {
+        console.error('Erro ao carregar sessão:', error);
+
+        if (ativo) {
+          setUser(null);
+        }
+      } finally {
+        if (ativo) {
+          setLoading(false);
+        }
+      }
+    }
+
+    carregarSessao();
+
+    return () => {
+      ativo = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const signIn = async (email, password) => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    });
+
     if (error) throw error;
     return data;
   };
 
   const signUp = async (email, password) => {
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password
+    });
+
     if (error) throw error;
     return data;
   };
@@ -40,7 +76,13 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{
+      user,
+      loading,
+      signIn,
+      signUp,
+      signOut
+    }}>
       {children}
     </AuthContext.Provider>
   );
